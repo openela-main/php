@@ -60,7 +60,7 @@
 Summary: PHP scripting language for creating dynamic web sites
 Name: php
 Version: %{upver}%{?rcver:~%{rcver}}
-Release: 6%{?dist}
+Release: 8%{?dist}
 # All files licensed under PHP version 3.01, except
 # Zend is licensed under Zend
 # TSRM is licensed under BSD
@@ -153,6 +153,10 @@ Patch238: php-cve-2026-9672.patch
 Patch239: php-cve-2026-17543.patch
 Patch240: php-cve-2026-7260.patch
 Patch241: php-gh22643.patch
+# One cumulative patch per version
+Patch242: php-from-8.2.34.patch
+# Fix CVE-2026-109618, CVE-2026-109619
+Patch243: php-ghsa-w8hw-w9fx-j79w-74.patch
 
 # Fixes for tests (300+)
 # Factory is droped from system tzdata
@@ -804,6 +808,8 @@ in pure PHP.
 %patch -P239 -p1 -b .cve17543
 %patch -P240 -p1 -b .cve7260
 %patch -P241 -p1 -b .gh22643
+%patch -P242 -p1 -b .from8234
+%patch -P243 -p1 -b .ghsaj79w
 
 # Fixes for tests
 %patch -P300 -p1 -b .datetests
@@ -1593,6 +1599,33 @@ systemctl try-restart php-fpm.service >/dev/null 2>&1 || :
 
 
 %changelog
+* Wed Oct 21 2026 Jitka Plesnikova <jplesnik@redhat.com> - 7.4.33-8
+- Avoid state corruption via bailout
+  CVE-2026-109618, CVE-2026-109619
+
+* Fri Oct 16 2026 Remi Collet <remi@remirepo.net>, Jitka Plesnikova <jplesnik@redhat.com> - 7.4.33-7
+- Fix FILTER_SANITIZE_ENCODED does not encode 0xFF
+- Fix IPv6 ACL bypass in FastCGI listen.allowed_clients due to partial address comparison
+  CVE-2026-91768
+- Fixed Various packet overreads in mysqlnd wire protocol
+  CVE-2025-1218
+- Fix TLS hostname verification falls back to CN after SAN mismatch
+  CVE-2026-91769
+- Fix Heap buffer overflow in php_openssl_matches_wildcard_name() on crafted server certificate wildcard CN
+  CVE-2026-91767
+- Fix Integer overflow in phar_tar_number() allowing TAR archive entry injection
+  CVE-2026-6103
+- Fix Unbounded recursion in server-side cleanup_xml_node()
+  CVE-2026-91765
+- Fix Integer overflow to buffer overflow in SOAP HTTP parsing
+  CVE-2025-14181
+- Fix Out-of-bounds read in convert.* stream filters when line-break-chars contains NUL
+  CVE-2026-92842
+- Fix Cross-origin credential leak in HTTP stream wrapper redirects
+  CVE-2026-91766
+- Fix Out-of-bounds read in the HTTP stream wrapper when following a redirect with an empty Location header
+  CVE-2026-93682
+
 * Wed Aug  5 2026 Remi Collet <rcollet@redhat.com> - 7.4.33-6
 - Fix leak on double DatePeriod::__construct() call
 - Fixed SQL injection via E'...' backslash breakout
