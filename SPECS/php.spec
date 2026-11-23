@@ -65,7 +65,7 @@
 %bcond_with      modphp
 %bcond_without   lmdb
 
-%global upver        8.4.27
+%global upver        8.4.28
 
 Summary: PHP scripting language for creating dynamic web sites
 %if %{with rename}
@@ -1670,6 +1670,9 @@ systemctl try-restart php-fpm.service >/dev/null 2>&1 || :
 
 
 %changelog
+* Thu Nov 19 2026 Jitka Plesnikova <jplesnik@redhat.com> - 8.4.28-1
+- rebase to 8.4.28
+
 * Tue Oct 20 2026 Jitka Plesnikova <jplesnik@redhat.com> - 8.4.27-1
 - rebase to 8.4.27
 
