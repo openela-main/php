@@ -63,7 +63,7 @@
 %bcond_with      imap
 %bcond_without   lmdb
 
-%global upver        8.3.37
+%global upver        8.3.38
 
 Summary: PHP scripting language for creating dynamic web sites
 Name: php
@@ -1560,6 +1560,9 @@ systemctl try-restart php-fpm.service >/dev/null 2>&1 || :
 
 
 %changelog
+* Wed Dec 16 2026 Jitka Plesnikova <jplesnik@redhat.com> - 8.3.38-1
+- rebase to 8.3.38
+
 * Wed Nov 18 2026 Jitka Plesnikova <jplesnik@redhat.com> - 8.3.37-1
 - rebase to 8.3.37
 
