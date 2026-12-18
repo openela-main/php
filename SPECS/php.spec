@@ -60,7 +60,7 @@
 Summary: PHP scripting language for creating dynamic web sites
 Name: php
 Version: %{upver}%{?rcver:~%{rcver}}
-Release: 9%{?dist}
+Release: 10%{?dist}
 # All files licensed under PHP version 3.01, except
 # Zend is licensed under Zend
 # TSRM is licensed under BSD
@@ -157,6 +157,7 @@ Patch241: php-gh22643.patch
 Patch242: php-from-8.2.34-to-7.4.patch
 Patch243: php-from-8.2.35-to-7.4.patch
 Patch244: php-from-8.2.36-to-7.4.patch
+Patch245: php-from-8.2.37-to-7.4.patch
 
 # Fixes for tests (300+)
 # Factory is droped from system tzdata
@@ -811,6 +812,7 @@ in pure PHP.
 %patch -P242 -p1 -b .from8234
 %patch -P243 -p1 -b .from8235
 %patch -P244 -p1 -b .from8236
+%patch -P245 -p1 -b .from8237
 
 # Fixes for tests
 %patch -P300 -p1 -b .datetests
@@ -1600,6 +1602,35 @@ systemctl try-restart php-fpm.service >/dev/null 2>&1 || :
 
 
 %changelog
+* Wed Dec 16 2026 Remi Collet <rcollet@redhat.com> - 7.4.33-10
+- Fix PHP Apache module use-after-free during internal redirects
+  CVE-2026-151113
+- Fix PHP Apache module memory corruption after an included script is aborted
+  CVE-2026-150630
+- Fixed Temporary files left behind by aborted requests can fill the disk
+  CVE-2024-8928
+- Fix Unbounded loop in DateTimeZone::getTransitions() can lead to denial of service
+  CVE-2026-150739
+- Fix PHP-FPM sample status page XSS via status values inserted as HTML
+  CVE-2026-150387
+- Fixed MySQL string escaping bypass with the gb18030 charset can lead to SQL injection
+  CVE-2026-151070
+- Fix Mysqlnd over-reads in greeting and column definition packets
+  CVE-2026-151083
+- Fix OPcache shared cache type confusion can crash PHP workers
+  CVE-2026-150690
+- Fix PDO Firebird BLOB fetch can return uninitialized memory
+  CVE-2026-151112
+- Fix Session files handler leaks path existence in strict mode
+  CVE-2026-150728
+- Fix SOAP crashes when importing the XMLDSIG schema
+- Fix SOAP WSDL schema attribute that refers to itself can crash PHP
+  CVE-2026-151055
+- Fix SOAP WSDL schema group references resolved without a depth limit can crash PHP
+  CVE-2026-151056
+- Fix Shell escaping bypass with legacy charsets can lead to command injection
+  CVE-2026-128988
+
 * Thu Nov 19 2026 Remi Collet <rcollet@redhat.com> - 7.4.33-9
 - Fix PHP-CGI out-of-bounds read and write during PATH_INFO correction
   CVE-2026-129538

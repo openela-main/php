@@ -1,212 +1,3 @@
-From 7c40f3bbdfc5865c7f3e9418d62e95ea83b5a0cc Mon Sep 17 00:00:00 2001
-From: Ilija Tovilo <ilija.tovilo@me.com>
-Date: Wed, 13 Nov 2024 01:41:40 +0100
-Subject: [PATCH 01/26] Use-after-free for ??= due to incorrect live-range
- calculation
-
-Fixes GHSA-rwp7-7vc6-8477
-
-(cherry picked from commit ef2c459941b5ffae501e5311f5ac2041aadbe461)
-(cherry picked from commit 0aab3978d56f1e39218e5d52fed271940a57ae19)
-(cherry picked from commit 30b3ce63d7725ab6d2db01aabcf9f0437dd40a1b)
----
- Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt | 26 +++++++++++++++++++++++++
- Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt | 24 +++++++++++++++++++++++
- Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt | 22 +++++++++++++++++++++
- Zend/zend_opcode.c                      |  8 ++++++++
- 4 files changed, 80 insertions(+)
- create mode 100644 Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt
- create mode 100644 Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt
- create mode 100644 Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt
-
-diff --git a/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt b/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt
-new file mode 100644
-index 0000000000..d0e9ddcba4
---- /dev/null
-+++ b/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt
-@@ -0,0 +1,26 @@
-+--TEST--
-+GHSA-rwp7-7vc6-8477: Use-after-free for ??= due to incorrect live-range calculation
-+--FILE--
-+<?php
-+
-+class Foo {
-+    public function foo() {
-+        return $this;
-+    }
-+
-+    public function __set($name, $value) {
-+        throw new Exception('Hello');
-+    }
-+}
-+
-+$foo = new Foo();
-+
-+try {
-+    $foo->foo()->baz ??= 1;
-+} catch (Exception $e) {
-+    echo $e->getMessage();
-+}
-+
-+?>
-+--EXPECT--
-+Hello
-diff --git a/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt b/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt
-new file mode 100644
-index 0000000000..4115d9eae2
---- /dev/null
-+++ b/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt
-@@ -0,0 +1,24 @@
-+--TEST--
-+GHSA-rwp7-7vc6-8477: Use-after-free for ??= due to incorrect live-range calculation
-+--FILE--
-+<?php
-+
-+class Foo {
-+    public int $prop;
-+
-+    public function foo() {
-+        return $this;
-+    }
-+}
-+
-+$foo = new Foo();
-+
-+try {
-+    $foo->foo()->prop ??= 'foo';
-+} catch (Error $e) {
-+    echo $e->getMessage();
-+}
-+
-+?>
-+--EXPECT--
-+Cannot assign string to property Foo::$prop of type int
-diff --git a/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt b/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt
-new file mode 100644
-index 0000000000..f2808afbf8
---- /dev/null
-+++ b/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt
-@@ -0,0 +1,22 @@
-+--TEST--
-+GHSA-rwp7-7vc6-8477: Use-after-free for ??= due to incorrect live-range calculation
-+--FILE--
-+<?php
-+
-+class Foo {
-+    public int $prop;
-+}
-+
-+function newFoo() {
-+    return new Foo();
-+}
-+
-+try {
-+    newFoo()->prop ??= 'foo';
-+} catch (Error $e) {
-+    echo $e->getMessage();
-+}
-+
-+?>
-+--EXPECT--
-+Cannot assign string to property Foo::$prop of type int
-diff --git a/Zend/zend_opcode.c b/Zend/zend_opcode.c
-index d0d49934fe..5827c47fbf 100644
---- a/Zend/zend_opcode.c
-+++ b/Zend/zend_opcode.c
-@@ -780,6 +780,14 @@ static void zend_calc_live_ranges(
- 		opnum--;
- 		opline--;
- 
-+		/* SEPARATE always redeclares its op1. For the purposes of live-ranges,
-+		 * its declaration is irrelevant. Don't terminate the current live-range
-+		 * to avoid breaking special handling of COPY_TMP. */
-+		if (opline->opcode == ZEND_SEPARATE) {
-+			ZEND_ASSERT(opline->op1.var == opline->result.var);
-+			continue;
-+		}
-+
- 		if ((opline->result_type & (IS_TMP_VAR|IS_VAR)) && !is_fake_def(opline)) {
- 			uint32_t var_num = EX_VAR_TO_NUM(opline->result.var) - var_offset;
- 			/* Defs without uses can occur for two reasons: Either because the result is
--- 
-2.43.7
-
-
-From 8f4cd95ac960e0d2aa31a45d08959ec288a2f853 Mon Sep 17 00:00:00 2001
-From: =?UTF-8?q?Ond=C5=99ej=20Sur=C3=BD?= <ondrej@sury.org>
-Date: Wed, 21 Oct 2026 21:22:02 +0200
-Subject: [PATCH 02/26] fix new tests for 7.4 (no PHP 4 style constructor,
- typed property message)
-
----
- Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt | 4 ++--
- Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt | 6 +++---
- Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt | 2 +-
- 3 files changed, 6 insertions(+), 6 deletions(-)
-
-diff --git a/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt b/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt
-index d0e9ddcba4..73744b7348 100644
---- a/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt
-+++ b/Zend/tests/ghsa-rwp7-7vc6-8477_001.phpt
-@@ -4,7 +4,7 @@ GHSA-rwp7-7vc6-8477: Use-after-free for ??= due to incorrect live-range calculat
- <?php
- 
- class Foo {
--    public function foo() {
-+    public function getThis() {
-         return $this;
-     }
- 
-@@ -16,7 +16,7 @@ class Foo {
- $foo = new Foo();
- 
- try {
--    $foo->foo()->baz ??= 1;
-+    $foo->getThis()->baz ??= 1;
- } catch (Exception $e) {
-     echo $e->getMessage();
- }
-diff --git a/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt b/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt
-index 4115d9eae2..dd4783fe3a 100644
---- a/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt
-+++ b/Zend/tests/ghsa-rwp7-7vc6-8477_002.phpt
-@@ -6,7 +6,7 @@ GHSA-rwp7-7vc6-8477: Use-after-free for ??= due to incorrect live-range calculat
- class Foo {
-     public int $prop;
- 
--    public function foo() {
-+    public function getThis() {
-         return $this;
-     }
- }
-@@ -14,11 +14,11 @@ class Foo {
- $foo = new Foo();
- 
- try {
--    $foo->foo()->prop ??= 'foo';
-+    $foo->getThis()->prop ??= 'foo';
- } catch (Error $e) {
-     echo $e->getMessage();
- }
- 
- ?>
- --EXPECT--
--Cannot assign string to property Foo::$prop of type int
-+Typed property Foo::$prop must be int, string used
-diff --git a/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt b/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt
-index f2808afbf8..80eb73ceb7 100644
---- a/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt
-+++ b/Zend/tests/ghsa-rwp7-7vc6-8477_003.phpt
-@@ -19,4 +19,4 @@ try {
- 
- ?>
- --EXPECT--
--Cannot assign string to property Foo::$prop of type int
-+Typed property Foo::$prop must be int, string used
--- 
-2.43.7
-
-
 From a16bde190861d8b82407680007b56e535ede5941 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Ond=C5=99ej=20Sur=C3=BD?= <ondrej@sury.org>
 Date: Wed, 21 Oct 2026 21:22:02 +0200
@@ -2793,4 +2584,34 @@ index 65608ffe3c..02de2cbc1a 100644
  - FPM:
 -- 
 2.43.7
+
+From bf6edf37ac40a95970002623114a3b1c52bb1414 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Ond=C5=99ej=20Sur=C3=BD?= <ondrej@sury.org>
+Date: Fri, 20 Nov 2026 13:36:58 +0100
+Subject: [PATCH 1/2] Remove inapplicable CVE-2024-11235 NEWS entry (affects
+ 8.3+ only)
+
+---
+ NEWS | 6 ------
+ 1 file changed, 6 deletions(-)
+
+diff --git a/NEWS b/NEWS
+index 02de2cbc1a..05ca5ff6ec 100644
+--- a/NEWS
++++ b/NEWS
+@@ -48,12 +48,6 @@ Backported from 8.1.27
+   . Fixed bug GH-12705 (Segmentation fault in fpm_status_export_to_zval).
+     (Patrick Prasse)
+ 
+-Backported from 8.3.19
+-
+-- Core:
+-  . Fixed GHSA-rwp7-7vc6-8477 (Reference counting in php_request_shutdown
+-    causes Use-After-Free). (CVE-2024-11235) (ilutov)
+-
+ Backported from 8.2.35
+ 
+ - Core:
+-- 
+2.56.1
 
